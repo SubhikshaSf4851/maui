@@ -63,7 +63,7 @@ namespace Microsoft.Maui.DeviceTests
 				Assert.Contains(headerView, collectionView.LogicalChildrenInternal);
 				Assert.Contains(footerView, collectionView.LogicalChildrenInternal);
 
-				handler.DisconnectHandler();
+				((IElementHandler)handler).DisconnectHandler();
 
 				Assert.Null(headerHandler.VirtualView);
 				Assert.Null(footerHandler.VirtualView);
