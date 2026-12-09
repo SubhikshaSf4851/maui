@@ -1,3 +1,95 @@
-﻿<ContentPage x:Class="Maui.Controls.Sample.MainPage"
-             xmlns:local="clr-namespace:Maui.Controls.Sample">
+﻿<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:local="clr-namespace:Maui.Controls.Sample"
+             x:Class="Maui.Controls.Sample.MainPage"
+             x:DataType="local:MainPage"
+             Title="ToolbarItem visibility">
+    <ContentPage.ToolbarItems>
+        <ToolbarItem x:Name="PrimaryAction"
+                     AutomationId="PrimaryToolbarAction"
+                     Text="Edit"
+                     Priority="0"
+                     IsVisible="{Binding ShowPrimary}"
+                     Order="Primary"
+                     Clicked="OnToolbarActionClicked"/>
+        <ToolbarItem AutomationId="DefaultToolbarAction"
+                     Text="Save"
+                     Priority="10"
+                     Order="Primary"
+                     Clicked="OnToolbarActionClicked"/>
+        <ToolbarItem x:Name="DirectAction"
+                     AutomationId="DirectToolbarAction"
+                     Text="Direct"
+                     Priority="20"
+                     IsVisible="False"
+                     Order="Primary"
+                     Clicked="OnToolbarActionClicked"/>
+        <ToolbarItem x:Name="SecondaryAction"
+                     AutomationId="SecondaryToolbarAction"
+                     Text="Archive"
+                     IsVisible="{Binding ShowSecondary}"
+                     Order="Secondary"
+                     Clicked="OnToolbarActionClicked"/>
+    </ContentPage.ToolbarItems>
+
+    <ScrollView>
+        <VerticalStackLayout Padding="24"
+                Spacing="12">
+            <Label x:Name="HostStatus"
+                    AutomationId="ToolbarVisibilityHost"/>
+            <Button x:Name="SwitchHostButton"
+                    AutomationId="SwitchToolbarHost"
+                    Clicked="OnSwitchHostClicked"/>
+            <Label AutomationId="VisibilityInstructions"
+                   Text="Start: only Save is visible. Toggle Edit and Archive on, off, and on again. Save should stay in place relative to the other primary actions. When Archive is hidden, there should be no empty overflow."/>
+            <Grid ColumnDefinitions="*,Auto"
+                    RowDefinitions="Auto,Auto"
+                    RowSpacing="4">
+                <Label Text="Show bound primary (Edit)"
+                        VerticalOptions="Center"/>
+                <Switch x:Name="PrimarySwitch"
+                        Grid.Column="1"
+                        AutomationId="ToolbarVisibilitySwitch"
+                        SemanticProperties.Description="Show bound primary action"
+                        Toggled="OnPrimaryToggled"/>
+                <Label Grid.Row="1"
+                        Text="Show bound secondary (Archive)"
+                        VerticalOptions="Center"/>
+                <Switch x:Name="SecondarySwitch"
+                        Grid.Row="1"
+                        Grid.Column="1"
+                        AutomationId="SecondaryToolbarVisibilitySwitch"
+                        SemanticProperties.Description="Show bound secondary action"
+                        Toggled="OnSecondaryToggled"/>
+            </Grid>
+            <Button x:Name="OverflowButton"
+                    AutomationId="HideOpenToolbarOverflow"
+                    Text="Show Archive, then hide it in 4 seconds"
+                    Clicked="OnHideOverflowClicked"/>
+            <Button x:Name="DirectVisibilityButton"
+                    AutomationId="ToggleDirectToolbarAction"
+                    Text="Show Direct (C#)"
+                    Clicked="OnDirectVisibilityClicked"/>
+            <Button x:Name="EnabledButton"
+                    AutomationId="ToggleToolbarActionEnabled"
+                    Text="Disable Edit and Archive"
+                    IsVisible="True"
+                    Clicked="OnEnabledClicked"/>
+            <Button x:Name="MetadataButton"
+                    AutomationId="UpdateToolbarActionMetadata"
+                    Text="Update text and Edit icon/badge"
+                    Clicked="OnMetadataClicked"/>
+            <Label Text="Open the overflow after starting the timer. Archive must not remain tappable after it hides. Try disabling or updating actions while hidden, then show them and check the new state. Badges depend on platform support."/>
+            <Button x:Name="NavBarButton"
+                    AutomationId="ToggleToolbarNavigationBar"
+                    Text="Hide navigation bar"
+                    Clicked="OnNavBarClicked"/>
+            <Button AutomationId="PushToolbarVisibilityPage"
+                    Text="Test visibility while away"
+                    Clicked="OnPushPageClicked"/>
+            <Label x:Name="LastAction"
+                   AutomationId="LastToolbarAction"
+                   Text="Last action: none (0 clicks)"/>
+        </VerticalStackLayout>
+    </ScrollView>
 </ContentPage>
