@@ -73,14 +73,18 @@ namespace Microsoft.Maui.DeviceTests
 		}
 
 		[Theory]
-		[InlineData(false)]
-		[InlineData(true)]
-		public async Task ReusedReadOnlyEntryHandlerKeepsIncomingGesturesEnabled(bool wrapped)
+		[InlineData(false, false)]
+		[InlineData(false, true)]
+		[InlineData(true, false)]
+		[InlineData(true, true)]
+		public async Task ReusedReadOnlyEntryHandlerKeepsIncomingGesturesEnabled(bool wrapped, bool addGestureOnHandlerChanged)
 		{
 			var outgoing = new Entry { IsReadOnly = true };
 			outgoing.GestureRecognizers.Add(new TapGestureRecognizer());
 			var incoming = new Entry { IsReadOnly = true };
-			incoming.GestureRecognizers.Add(new TapGestureRecognizer { NumberOfTapsRequired = 3 });
+			var incomingTap = new TapGestureRecognizer { NumberOfTapsRequired = 3 };
+			if (!addGestureOnHandlerChanged)
+				incoming.GestureRecognizers.Add(incomingTap);
 			var withoutGestures = new Entry { IsReadOnly = true };
 			int outgoingMappings = 0;
 			int incomingMappings = 0;
@@ -109,7 +113,7 @@ namespace Microsoft.Maui.DeviceTests
 
 			await InvokeOnMainThreadAsync(() =>
 			{
-				var handler = CreateReadOnlyGestureEntryHandler(outgoing);
+				var handler = CreateReadOnlyGestureEntryHandler<TrackingEntryHandler>(outgoing);
 				var platformView = handler.PlatformView;
 				var gestureTarget = handler.ContainerView ?? (UIView)platformView;
 				Assert.Equal(wrapped, handler.HasContainer);
@@ -117,6 +121,14 @@ namespace Microsoft.Maui.DeviceTests
 				Assert.True(outgoingMappings > 0);
 				int outgoingMappingsBeforeReuse = outgoingMappings;
 
+				var mappingsBeforeReuse = handler.InputTransparentMappingCount;
+				incoming.HandlerChanged += (_, _) =>
+				{
+					Assert.Equal(mappingsBeforeReuse, handler.InputTransparentMappingCount);
+					if (addGestureOnHandlerChanged)
+						incoming.GestureRecognizers.Add(incomingTap);
+					Assert.Equal(mappingsBeforeReuse, handler.InputTransparentMappingCount);
+				};
 				handler.SetVirtualView(incoming);
 
 				Assert.Equal(outgoingMappingsBeforeReuse, outgoingMappings);
@@ -138,6 +150,25 @@ namespace Microsoft.Maui.DeviceTests
 				Assert.False(platformView.UserInteractionEnabled);
 				Assert.False(gestureTarget.UserInteractionEnabled);
 			});
+		}
+
+		class TrackingEntryHandler : EntryHandler
+		{
+			static readonly IPropertyMapper<IEntry, TrackingEntryHandler> TrackingMapper = CreateMapper();
+
+			public TrackingEntryHandler() : base(TrackingMapper)
+			{
+			}
+
+			public int InputTransparentMappingCount { get; private set; }
+
+			static IPropertyMapper<IEntry, TrackingEntryHandler> CreateMapper()
+			{
+				var mapper = new PropertyMapper<IEntry, TrackingEntryHandler>(EntryHandler.Mapper);
+				mapper.AppendToMapping(nameof(IView.InputTransparent),
+					static (handler, _) => handler.InputTransparentMappingCount++);
+				return mapper;
+			}
 		}
 
 		[Fact]
