@@ -66,7 +66,7 @@ namespace Microsoft.Maui.Controls.Platform
 			{
 				ElementGestureRecognizers.CollectionChanged += _collectionChangedHandler;
 				LoadRecognizers();
-				UpdateReadOnlyEntryInteraction(updateMapper: false);
+				UpdateReadOnlyEntryInteraction(updateMapper: !_handler.IsConnectingHandler() && !_handler.IsReconnectingHandler());
 			}
 		}
 
@@ -1212,7 +1212,7 @@ namespace Microsoft.Maui.Controls.Platform
 			UpdateReadOnlyEntryInteraction(updateMapper: true);
 		}
 
-		void UpdateReadOnlyEntryInteraction(bool updateMapper)
+		void UpdateReadOnlyEntryInteraction(bool updateMapper = true)
 		{
 			if (_view is IEntry entry && ReferenceEquals(_handler.VirtualView, entry) &&
 				_handler.PlatformView is Microsoft.Maui.Platform.MauiTextField { ReadOnlyEntryGesturesEnabled: true } textField)

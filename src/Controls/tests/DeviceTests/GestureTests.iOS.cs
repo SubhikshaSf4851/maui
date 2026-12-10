@@ -163,6 +163,28 @@ namespace Microsoft.Maui.DeviceTests
 		}
 
 		[Fact]
+		public async Task AddingClipToConnectedReadOnlyEntryKeepsGestureHitTesting()
+		{
+			var entry = new Entry { IsReadOnly = true };
+			entry.GestureRecognizers.Add(new TapGestureRecognizer());
+
+			await InvokeOnMainThreadAsync(() =>
+			{
+				var handler = CreateReadOnlyGestureEntryHandler(entry);
+				Assert.False(handler.HasContainer);
+				Assert.True(handler.PlatformView.UserInteractionEnabled);
+
+				entry.Clip = new Microsoft.Maui.Controls.Shapes.RectangleGeometry();
+
+				Assert.True(handler.HasContainer);
+				Assert.True(handler.PlatformView.UserInteractionEnabled);
+				Assert.True(handler.ContainerView.UserInteractionEnabled);
+				Assert.Contains((handler.ContainerView.GestureRecognizers ?? []).OfType<UITapGestureRecognizer>(),
+					recognizer => recognizer.NumberOfTapsRequired == 1);
+			});
+		}
+
+		[Fact]
 		public async Task UnwrappedReadOnlyEntryRespectsInputTransparentMapper()
 		{
 			var entry = new Entry { IsReadOnly = true };
