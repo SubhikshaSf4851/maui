@@ -82,6 +82,24 @@ namespace Microsoft.Maui.DeviceTests
 			var incoming = new Entry { IsReadOnly = true };
 			incoming.GestureRecognizers.Add(new TapGestureRecognizer { NumberOfTapsRequired = 3 });
 			var withoutGestures = new Entry { IsReadOnly = true };
+			int outgoingMappings = 0;
+			int incomingMappings = 0;
+			int withoutGesturesMappings = 0;
+
+			TrackInputTransparentMapping(outgoing, () => outgoingMappings++);
+			TrackInputTransparentMapping(incoming, () => incomingMappings++);
+			TrackInputTransparentMapping(withoutGestures, () => withoutGesturesMappings++);
+
+			void TrackInputTransparentMapping(Entry entry, Action mapped)
+			{
+				entry.GetRendererOverrides<IView>()[nameof(IView.InputTransparent)] = (handler, view) =>
+				{
+					Assert.Same(entry, view);
+					mapped();
+					EntryHandler.Mapper.UpdateProperty(handler, view, nameof(IView.InputTransparent));
+				};
+			}
+
 			if (wrapped)
 			{
 				outgoing.Clip = new Microsoft.Maui.Controls.Shapes.RectangleGeometry();
@@ -96,9 +114,13 @@ namespace Microsoft.Maui.DeviceTests
 				var gestureTarget = handler.ContainerView ?? (UIView)platformView;
 				Assert.Equal(wrapped, handler.HasContainer);
 				Assert.True(platformView.UserInteractionEnabled);
+				Assert.True(outgoingMappings > 0);
+				int outgoingMappingsBeforeReuse = outgoingMappings;
 
 				handler.SetVirtualView(incoming);
 
+				Assert.Equal(outgoingMappingsBeforeReuse, outgoingMappings);
+				Assert.True(incomingMappings > 0);
 				Assert.Null(outgoing.Handler);
 				Assert.Same(handler, incoming.Handler);
 				Assert.Same(platformView, handler.PlatformView);
@@ -109,7 +131,10 @@ namespace Microsoft.Maui.DeviceTests
 					recognizer => recognizer.NumberOfTapsRequired == 3);
 				Assert.False(platformView.BecomeFirstResponder());
 
+				int incomingMappingsBeforeReuse = incomingMappings;
 				handler.SetVirtualView(withoutGestures);
+				Assert.Equal(incomingMappingsBeforeReuse, incomingMappings);
+				Assert.True(withoutGesturesMappings > 0);
 				Assert.False(platformView.UserInteractionEnabled);
 				Assert.False(gestureTarget.UserInteractionEnabled);
 			});
