@@ -9,8 +9,8 @@ namespace Microsoft.Maui.Controls.Core.UnitTests
 		: MenuItemTests
 	{
 		[Theory]
-		[InlineData(new string[] { null, null, null }, new bool[] { false, false, false })]
-		[InlineData(new string[] { "edit", "edit", "share", "edit", "Edit", null, null },
+		[InlineData(new string?[] { null, null, null }, new bool[] { false, false, false })]
+		[InlineData(new string?[] { "edit", "edit", "share", "edit", "Edit", null, null },
 			new bool[] { false, false, true, true, true, true, false })]
 		public void OverflowSectionsSplitOnlyAtAdjacentGroupChanges(string?[] groups, bool[] expected)
 		{

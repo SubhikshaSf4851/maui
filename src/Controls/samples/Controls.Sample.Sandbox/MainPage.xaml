@@ -1,3 +1,34 @@
 ﻿<ContentPage x:Class="Maui.Controls.Sample.MainPage"
-             xmlns:local="clr-namespace:Maui.Controls.Sample">
+             xmlns:local="clr-namespace:Maui.Controls.Sample"
+             Title="Toolbar groups">
+    <ContentPage.ToolbarItems>
+        <ToolbarItem x:Name="EditItem" Text="Edit" Order="Secondary" Group="edit" Priority="0" />
+        <ToolbarItem x:Name="DuplicateItem" Text="Duplicate" Order="Secondary" Group="edit" Priority="1" />
+        <ToolbarItem x:Name="ExportItem" Text="Export" Order="Secondary" Group="share" Priority="2" />
+        <ToolbarItem x:Name="ShareItem" Text="Share" Order="Secondary" Group="share" Priority="3" />
+        <ToolbarItem x:Name="DeleteItem" Text="Delete" Order="Secondary" Group="danger" Priority="4" IsDestructive="True" />
+    </ContentPage.ToolbarItems>
+    <Grid>
+        <ScrollView>
+            <VerticalStackLayout Padding="16" Spacing="10">
+                <Label Text="Secondary ToolbarItem groups (#41733)" FontSize="20" FontAttributes="Bold" />
+                <Label Text="Open the toolbar overflow (⋮ / ⋯) after each change. A | in the preview means a native separator/section should appear there. Close and reopen the menu to inspect updates." />
+                <Label x:Name="ActionLabel" AutomationId="GroupActionStatus" />
+                <Label Text="Expected overflow sections, in Priority order:" FontAttributes="Bold" />
+                <Label x:Name="PreviewLabel" AutomationId="GroupPreview" />
+                <Label Text="Initial: Edit, Duplicate | Export, Share | Delete. Tap a menu action to confirm it still works." />
+                <Button Text="Apply groups in code" AutomationId="ApplyGroupsButton" Clicked="OnApplyGroups" />
+                <Button Text="Clear all groups (flat menu)" AutomationId="ClearGroupsButton" Clicked="OnClearGroups" />
+                <Button Text="Add dynamic secondary item" AutomationId="AddItemButton" Clicked="OnAddItem" />
+                <Button Text="Remove dynamic secondary item" AutomationId="RemoveItemButton" Clicked="OnRemoveItem" />
+                <Button Text="Change dynamic group (danger → edit → null)" AutomationId="ChangeGroupButton" Clicked="OnChangeGroup" />
+                <Button Text="Move dynamic item by Priority (-2 / 5)" AutomationId="MoveItemButton" Clicked="OnMoveItem" />
+                <Button Text="Modify dynamic text / visibility" AutomationId="ModifyItemButton" Clicked="OnModifyItem" />
+                <Button Text="Move Share before Edit (Priority -1 / 3)" AutomationId="MoveShareButton" Clicked="OnMoveShare" />
+                <Button Text="Toggle primary item (Group=share ignored)" AutomationId="TogglePrimaryButton" Clicked="OnTogglePrimary" />
+                <Button Text="Reset initial example" AutomationId="ResetGroupsButton" Clicked="OnResetGroups" />
+                <Label Text="Try: clear groups → add item → change group → move it → hide/show it → remove → reset. Repeated keys separated by other keys form distinct runs, not one merged section. Primary is outside the overflow." />
+            </VerticalStackLayout>
+        </ScrollView>
+    </Grid>
 </ContentPage>
