@@ -1,0 +1,22 @@
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             x:Class="Maui.Controls.Sample.GroupThenShowPage"
+             Title="Group Then Show">
+    <ContentPage.ToolbarItems>
+        <ToolbarItem Text="Edit" Order="Secondary" Group="edit" Priority="0" />
+        <ToolbarItem x:Name="DraftItem" Text="Draft" Order="Secondary" Priority="1" IsVisible="False" />
+        <ToolbarItem Text="Share" Order="Secondary" Group="share" Priority="2" />
+    </ContentPage.ToolbarItems>
+    <Grid>
+        <ScrollView>
+            <VerticalStackLayout Padding="20" Spacing="16">
+                <Label Text="Group + visibility: Draft starts hidden with no group. First give it Group=draft while hidden, then show it. Open the overflow menu (...) after each step." />
+                <Button Text="1. Set hidden Draft group to draft" Clicked="OnGroupDraftClicked" AutomationId="GroupDraftButton" />
+                <Button Text="2. Show Draft" Clicked="OnShowDraftClicked" AutomationId="ShowDraftButton" />
+                <Button Text="Reset Draft" Clicked="OnResetDraftClicked" AutomationId="ResetDraftButton" />
+                <Label x:Name="StatusLabel" Text="Initially: Edit | Share" AutomationId="GroupThenShowStatus" />
+                <Label Text="After step 1: still Edit | Share&#10;After step 2: Edit | Draft | Share" />
+            </VerticalStackLayout>
+        </ScrollView>
+    </Grid>
+</ContentPage>

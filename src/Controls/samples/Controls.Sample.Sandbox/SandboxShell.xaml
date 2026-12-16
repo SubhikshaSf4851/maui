@@ -4,19 +4,26 @@
     x:Class="Maui.Controls.Sample.SandboxShell"
     xmlns:local="clr-namespace:Maui.Controls.Sample"
     x:Name="shell">
-    <TabBar Shell.TabBarForegroundColor="Green"
-        Shell.TabBarUnselectedColor="Red">
-        <Tab Title="MainPage1" Icon="groceries.png">
-            <ShellContent Icon="groceries.png"
-            Title="Home"
-            ContentTemplate="{DataTemplate local:MainPage}"
-            Route="MainPage" />
+    <TabBar>
+        <Tab Title="Binding">
+            <ShellContent Title="Bind Group"
+                          ContentTemplate="{DataTemplate local:MainPage}"
+                          Route="BindingGroup" />
         </Tab>
-        <Tab Title="MainPage2" Icon="dotnet_bot.png">
-            <ShellContent Icon="dotnet_bot.png"
-            Title="Home"
-            ContentTemplate="{DataTemplate local:MainPage}"
-            Route="MainPage2" />
+        <Tab Title="Visibility">
+            <ShellContent Title="Toggle Visibility"
+                          ContentTemplate="{DataTemplate local:VisibilityGroupPage}"
+                          Route="VisibilityGroup" />
+        </Tab>
+        <Tab Title="Group + Show">
+            <ShellContent Title="Group Then Show"
+                          ContentTemplate="{DataTemplate local:GroupThenShowPage}"
+                          Route="GroupThenShow" />
+        </Tab>
+        <Tab Title="Insert + Show">
+            <ShellContent Title="Insert Then Show"
+                          ContentTemplate="{DataTemplate local:InsertThenShowPage}"
+                          Route="InsertThenShow" />
         </Tab>
     </TabBar>
 </Shell>

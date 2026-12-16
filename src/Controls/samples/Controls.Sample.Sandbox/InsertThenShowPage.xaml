@@ -1,0 +1,22 @@
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             x:Class="Maui.Controls.Sample.InsertThenShowPage"
+             Title="Insert Then Show">
+    <ContentPage.ToolbarItems>
+        <ToolbarItem Text="Edit" Order="Secondary" Group="edit" Priority="0" />
+        <ToolbarItem Text="Share" Order="Secondary" Group="share" Priority="2" />
+        <ToolbarItem Text="Delete" Order="Secondary" Group="danger" Priority="3" />
+    </ContentPage.ToolbarItems>
+    <Grid>
+        <ScrollView>
+            <VerticalStackLayout Padding="20" Spacing="16">
+                <Label Text="Insert + visibility: Review is created hidden with Group=review. Insert it between Edit and Share while hidden, then show it. Check the overflow menu (...) after each step." />
+                <Button Text="1. Insert hidden Review between Edit and Share" Clicked="OnInsertReviewClicked" AutomationId="InsertReviewButton" />
+                <Button Text="2. Show Review" Clicked="OnShowReviewClicked" AutomationId="ShowInsertedReviewButton" />
+                <Button Text="Remove Review" Clicked="OnRemoveReviewClicked" AutomationId="RemoveReviewButton" />
+                <Label x:Name="StatusLabel" Text="Initially: Edit | Share | Delete" AutomationId="InsertThenShowStatus" />
+                <Label Text="After step 1: still Edit | Share | Delete&#10;After step 2: Edit | Review | Share | Delete" />
+            </VerticalStackLayout>
+        </ScrollView>
+    </Grid>
+</ContentPage>

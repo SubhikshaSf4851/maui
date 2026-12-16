@@ -1,0 +1,21 @@
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             x:Class="Maui.Controls.Sample.VisibilityGroupPage"
+             Title="Toggle Visibility">
+    <ContentPage.ToolbarItems>
+        <ToolbarItem Text="Edit" Order="Secondary" Group="edit" Priority="0" />
+        <ToolbarItem x:Name="ReviewItem" Text="Review" Order="Secondary" Group="review" Priority="1" IsVisible="False" />
+        <ToolbarItem Text="Share" Order="Secondary" Group="share" Priority="2" />
+        <ToolbarItem Text="Delete" Order="Secondary" Group="danger" Priority="3" />
+    </ContentPage.ToolbarItems>
+    <Grid>
+        <ScrollView>
+            <VerticalStackLayout Padding="20" Spacing="16">
+                <Label Text="Visibility only: Review already has Group=review but starts hidden. Toggle it and inspect the overflow menu (...)." />
+                <Button Text="Show / hide Review" Clicked="OnToggleReviewClicked" AutomationId="ToggleReviewButton" />
+                <Label x:Name="StatusLabel" Text="Hidden: Edit | Share | Delete" AutomationId="VisibilityStatus" />
+                <Label Text="Visible: Edit | Review | Share | Delete" />
+            </VerticalStackLayout>
+        </ScrollView>
+    </Grid>
+</ContentPage>
