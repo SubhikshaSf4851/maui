@@ -1,4 +1,5 @@
 ﻿using System;
+using CoreFoundation;
 using Foundation;
 using Microsoft.Maui.Graphics;
 using Microsoft.Maui.Platform;
@@ -96,8 +97,14 @@ namespace Microsoft.Maui.Handlers
 		public static void MapIsSpellCheckEnabled(IEntryHandler handler, IEntry entry) =>
 			handler.PlatformView?.UpdateIsSpellCheckEnabled(entry);
 
-		public static void MapMaxLength(IEntryHandler handler, IEntry entry) =>
-			handler.PlatformView?.UpdateMaxLength(entry);
+		public static void MapMaxLength(IEntryHandler handler, IEntry entry)
+		{
+			if (handler.PlatformView is UITextField textField)
+			{
+				textField.SmartInsertDeleteType = entry.MaxLength >= 0 && entry.MaxLength < int.MaxValue ? UITextSmartInsertDeleteType.No : UITextSmartInsertDeleteType.Default;
+				textField.UpdateMaxLength(entry);
+			}
+		}
 
 		public static void MapPlaceholder(IEntryHandler handler, IEntry entry) =>
 			handler.PlatformView?.UpdatePlaceholder(entry);
@@ -265,6 +272,11 @@ namespace Microsoft.Maui.Handlers
 				if (ranges == null || ranges.Length == 0)
 					return true;
 
+				if (ranges.Length == 1)
+				{
+					return OnShouldChangeCharacters(textField, ranges[0].RangeValue, replacementString);
+				}
+
 				var maxLength = VirtualView?.MaxLength ?? -1;
 				if (maxLength < 0)
 					return true;
@@ -310,8 +322,46 @@ namespace Microsoft.Maui.Handlers
 				return shouldChange;
 			}
 
-			bool OnShouldChangeCharacters(UITextField textField, NSRange range, string replacementString) =>
-				VirtualView?.TextWithinMaxLength(textField.Text, range, replacementString) ?? false;
+			bool OnShouldChangeCharacters(UITextField textField, NSRange range, string replacementString)
+			{
+				if (VirtualView is not IEntry entry)
+				{
+					return false;
+				}
+
+				var text = textField.Text ?? string.Empty;
+				var start = (int)range.Location;
+				var length = (int)range.Length;
+				if (start < 0 || length < 0 || start > text.Length || length > text.Length - start)
+				{
+					return false;
+				}
+
+				var replacementLength = replacementString?.Length ?? 0;
+				var maxLength = entry.MaxLength;
+				if (maxLength < 0 || text.Length - length + (long)replacementLength <= maxLength)
+				{
+					return true;
+				}
+
+				if (!string.IsNullOrWhiteSpace(replacementString) && replacementLength >= maxLength)
+				{
+					var available = maxLength - (text.Length - length);
+					if (available > 0)
+					{
+						var truncatedText = text[..start] + replacementString![..available] + text[(start + length)..];
+						DispatchQueue.MainQueue.DispatchAsync(() =>
+						{
+							if (ReferenceEquals(VirtualView, entry) && textField.Text == text)
+							{
+								entry.Text = truncatedText;
+							}
+						});
+					}
+				}
+
+				return false;
+			}
 
 			void OnSelectionChanged(object? sender, EventArgs e)
 			{

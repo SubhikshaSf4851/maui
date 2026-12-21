@@ -22,6 +22,40 @@ namespace Microsoft.Maui.DeviceTests
 	[Collection(nameof(EntryHandlerTests))]
 	public partial class EntryHandlerTests
 	{
+		[Theory]
+		[InlineData(4, "abcdX")]
+		[InlineData(2, "abXcd")]
+		public async Task OversizedPastePreservesTextOutsideInsertion(int cursorPosition, string expected)
+		{
+			var entry = new EntryStub { Text = "abcd", MaxLength = 5 };
+
+			await AttachAndRun(entry, async handler =>
+			{
+				var textField = GetNativeEntry(handler);
+				Assert.True(textField.BecomeFirstResponder());
+				textField.SetTextRange(cursorPosition, 0);
+				textField.InsertText("XYZ123");
+
+				await AssertEventually(() => entry.Text == expected);
+				Assert.Equal(expected, textField.Text);
+			});
+		}
+
+		[Fact]
+		public async Task LimitedEntryDisablesSmartPaste()
+		{
+			var entry = new EntryStub { MaxLength = 5 };
+
+			await GetValueAsync(entry, handler =>
+			{
+				Assert.Equal(UITextSmartInsertDeleteType.No, handler.PlatformView.SmartInsertDeleteType);
+				entry.MaxLength = int.MaxValue;
+				handler.UpdateValue(nameof(IEntry.MaxLength));
+				Assert.Equal(UITextSmartInsertDeleteType.Default, handler.PlatformView.SmartInsertDeleteType);
+				return true;
+			});
+		}
+
 		[Fact(DisplayName = "Horizontal TextAlignment Initializes Correctly")]
 		public async Task HorizontalTextAlignmentInitializesCorrectly()
 		{
