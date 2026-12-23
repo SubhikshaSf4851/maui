@@ -2154,6 +2154,36 @@ namespace Microsoft.Maui.Controls.Core.UnitTests
 			Assert.Equal(0, converter.ConvertBackCalls);
 		}
 
+		[Fact]
+		public void QueuedClampedValueDoesNotWriteBackToReplacementBinding()
+		{
+			var originalSource = new ClampedValueViewModel();
+			var replacementSource = new ClampedValueViewModel();
+			replacementSource.UpdateAmount(0.96);
+			var slider = new Slider { Maximum = 1, BindingContext = originalSource };
+			var converter = new RoundingValueConverter();
+			slider.SetBinding(Slider.ValueProperty, new Binding(nameof(ClampedValueViewModel.Amount), BindingMode.TwoWay));
+
+			bool replaced = false;
+			slider.ValueChanged += (_, _) =>
+			{
+				if (replaced)
+					return;
+
+				replaced = true;
+				originalSource.UpdateAmount(7);
+				slider.SetBinding(Slider.ValueProperty, new Binding(
+					nameof(ClampedValueViewModel.Amount), BindingMode.TwoWay, converter: converter, source: replacementSource));
+			};
+
+			originalSource.UpdateAmount(5);
+
+			Assert.True(replaced);
+			Assert.Equal(1d, slider.Value);
+			Assert.Equal(0.96, replacementSource.Amount);
+			Assert.Equal(0, converter.ConvertBackCalls);
+		}
+
 		class RoundingValueConverter : IValueConverter
 		{
 			public int ConvertBackCalls { get; private set; }
