@@ -736,8 +736,13 @@ namespace Microsoft.Maui.Controls
 				return;
 			}
 
+			bool wasCoerced = false;
 			if (property.CoerceValue != null)
-				value = property.CoerceValue(this, value);
+			{
+				var coercedValue = property.CoerceValue(this, value);
+				wasCoerced = !IsSameValue(property, value, coercedValue);
+				value = coercedValue;
+			}
 
 			BindablePropertyContext context = GetOrCreateContext(property);
 
@@ -749,13 +754,13 @@ namespace Microsoft.Maui.Controls
 				if (delayQueue == null)
 					context.DelayedSetters = delayQueue = new Queue<SetValueArgs>();
 
-				delayQueue.Enqueue(new SetValueArgs(property, context, value, currentlyApplying, attributes, specificity));
+				delayQueue.Enqueue(new SetValueArgs(property, context, value, currentlyApplying, attributes, specificity, wasCoerced));
 			}
 			else
 			{
 				var silent = (privateAttributes & SetValuePrivateFlags.Silent) != 0;
 				context.Attributes |= BindableContextAttributes.IsBeingSet;
-				SetValueActual(property, context, value, currentlyApplying, attributes, specificity, silent);
+				SetValueActual(property, context, value, currentlyApplying, attributes, specificity, silent, wasCoerced);
 
 				Queue<SetValueArgs> delayQueue = context.DelayedSetters;
 				if (delayQueue != null)
@@ -764,7 +769,7 @@ namespace Microsoft.Maui.Controls
 					{
 						SetValueArgs s = delayQueue.Dequeue();
 						if (s != null)
-							SetValueActual(s.Property, s.Context, s.Value, s.CurrentlyApplying, s.Attributes, s.Specificity, silent);
+							SetValueActual(s.Property, s.Context, s.Value, s.CurrentlyApplying, s.Attributes, s.Specificity, silent, s.WasCoerced);
 					}
 
 					context.DelayedSetters = null;
@@ -774,7 +779,7 @@ namespace Microsoft.Maui.Controls
 			}
 		}
 
-		void SetValueActual(BindableProperty property, BindablePropertyContext context, object value, bool currentlyApplying, SetValueFlags attributes, SetterSpecificity specificity, bool silent = false)
+		void SetValueActual(BindableProperty property, BindablePropertyContext context, object value, bool currentlyApplying, SetValueFlags attributes, SetterSpecificity specificity, bool silent = false, bool wasCoerced = false)
 		{
 			var specificityAndValue = context.Values.GetSpecificityAndValue();
 			var original = specificityAndValue.Value;
@@ -810,7 +815,8 @@ namespace Microsoft.Maui.Controls
 			// bool clearTwoWayBindings = (attributes & SetValueFlags.ClearTwoWayBindings) != 0 && specificity != SetterSpecificity.FromHandler;
 
 			bool sameValue = IsSameValue(context.Property, value, original);
-			if (!silent && (!sameValue || raiseOnEqual))
+			bool notify = !silent && (!sameValue || raiseOnEqual);
+			if (notify)
 			{
 				property.PropertyChanging?.Invoke(this, original, value);
 
@@ -829,15 +835,22 @@ namespace Microsoft.Maui.Controls
 
 			BindingBase binding = context.Bindings.GetValue();
 
-			if (!silent && (!sameValue || raiseOnEqual))
+			if (binding != null && !currentlyApplying &&
+				(notify || (!silent && sameValue && wasCoerced && binding.GetRealizedMode(property) == BindingMode.TwoWay)))
 			{
-				if (binding != null && !currentlyApplying)
+				_applying = true;
+				try
 				{
-					_applying = true;
 					binding.Apply(true);
+				}
+				finally
+				{
 					_applying = false;
 				}
+			}
 
+			if (notify)
+			{
 				OnBindablePropertySet(property, original, value, !sameValue, true);
 			}
 			else
@@ -1073,8 +1086,9 @@ namespace Microsoft.Maui.Controls
 			public readonly BindableProperty Property;
 			public readonly object Value;
 			public readonly SetterSpecificity Specificity;
+			public readonly bool WasCoerced;
 
-			public SetValueArgs(BindableProperty property, BindablePropertyContext context, object value, bool currentlyApplying, SetValueFlags attributes, SetterSpecificity specificity)
+			public SetValueArgs(BindableProperty property, BindablePropertyContext context, object value, bool currentlyApplying, SetValueFlags attributes, SetterSpecificity specificity, bool wasCoerced)
 			{
 				Property = property;
 				Context = context;
@@ -1082,6 +1096,7 @@ namespace Microsoft.Maui.Controls
 				CurrentlyApplying = currentlyApplying;
 				Attributes = attributes;
 				Specificity = specificity;
+				WasCoerced = wasCoerced;
 			}
 		}
 	}

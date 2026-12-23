@@ -9,6 +9,7 @@ using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Text;
 using System.Threading.Tasks;
+using Microsoft.Maui.Controls.Internals;
 using Microsoft.Maui.Controls.Xaml.Diagnostics;
 using Microsoft.Maui.Graphics;
 using Xunit;
@@ -2074,6 +2075,88 @@ namespace Microsoft.Maui.Controls.Core.UnitTests
 			slider.Value = 0.9;
 
 			Assert.Equal("0.9", vm.Text);
+		}
+
+		[Theory]
+		[InlineData("reflection", false)]
+		[InlineData("typed", false)]
+		[InlineData("lambda", false)]
+		[InlineData("reflection", true)]
+		[InlineData("typed", true)]
+		[InlineData("lambda", true)]
+		public void TwoWayBindingWritesBackValueAlreadyAtClamp(string bindingKind, bool useStepper)
+		{
+			var vm = new ClampedValueViewModel();
+			var control = useStepper
+				? (View)new Stepper { Maximum = 1, BindingContext = vm }
+				: new Slider { Maximum = 1, BindingContext = vm };
+			var property = useStepper ? Stepper.ValueProperty : Slider.ValueProperty;
+
+			BindingBase binding = bindingKind switch
+			{
+				"reflection" => new Binding(nameof(ClampedValueViewModel.Amount), BindingMode.TwoWay),
+				"typed" => new TypedBinding<ClampedValueViewModel, double>(
+					source => (source.Amount, true),
+					(source, value) => source.Amount = value,
+					new[] { new Tuple<Func<ClampedValueViewModel, object>, string>(source => source, nameof(ClampedValueViewModel.Amount)) })
+				{ Mode = BindingMode.TwoWay },
+				"lambda" => Binding.Create(static (ClampedValueViewModel source) => source.Amount, BindingMode.TwoWay),
+				_ => throw new ArgumentOutOfRangeException(nameof(bindingKind))
+			};
+			control.SetBinding(property, binding);
+
+			vm.UpdateAmount(5);
+			Assert.Equal(1d, (double)control.GetValue(property));
+			Assert.Equal(1d, vm.Amount);
+			Assert.Equal(1, vm.BindingWrites);
+
+			vm.UpdateAmount(7);
+			Assert.Equal(1d, (double)control.GetValue(property));
+			Assert.Equal(1d, vm.Amount);
+			Assert.Equal(2, vm.BindingWrites);
+
+			vm.UpdateAmount(1);
+			Assert.Equal(2, vm.BindingWrites);
+		}
+
+		[Fact]
+		public void OneWayBindingDoesNotWriteBackValueAlreadyAtClamp()
+		{
+			var vm = new ClampedValueViewModel();
+			var slider = new Slider { Maximum = 1, BindingContext = vm };
+			slider.SetBinding(Slider.ValueProperty, new Binding(nameof(ClampedValueViewModel.Amount), BindingMode.OneWay));
+
+			vm.UpdateAmount(5);
+			vm.UpdateAmount(7);
+
+			Assert.Equal(1d, slider.Value);
+			Assert.Equal(7d, vm.Amount);
+			Assert.Equal(0, vm.BindingWrites);
+		}
+
+		public class ClampedValueViewModel : INotifyPropertyChanged
+		{
+			double _amount;
+
+			public double Amount
+			{
+				get => _amount;
+				set
+				{
+					BindingWrites++;
+					UpdateAmount(value);
+				}
+			}
+
+			public int BindingWrites { get; private set; }
+
+			public event PropertyChangedEventHandler PropertyChanged;
+
+			public void UpdateAmount(double value)
+			{
+				_amount = value;
+				PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Amount)));
+			}
 		}
 
 #if !WINDOWS_PHONE
