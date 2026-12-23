@@ -2134,6 +2134,40 @@ namespace Microsoft.Maui.Controls.Core.UnitTests
 			Assert.Equal(0, vm.BindingWrites);
 		}
 
+		[Fact]
+		public void DirectClampedAssignmentDoesNotWriteBackUnchangedTarget()
+		{
+			var vm = new ClampedValueViewModel();
+			vm.UpdateAmount(0.96);
+			var slider = new Slider { Maximum = 1, Value = 1, BindingContext = vm };
+			var converter = new RoundingValueConverter();
+			slider.SetBinding(Slider.ValueProperty, new Binding(nameof(ClampedValueViewModel.Amount), BindingMode.TwoWay, converter: converter));
+
+			Assert.Equal(1d, slider.Value);
+			Assert.Equal(0.96, vm.Amount);
+			Assert.Equal(0, converter.ConvertBackCalls);
+
+			slider.Value = 2;
+
+			Assert.Equal(1d, slider.Value);
+			Assert.Equal(0.96, vm.Amount);
+			Assert.Equal(0, converter.ConvertBackCalls);
+		}
+
+		class RoundingValueConverter : IValueConverter
+		{
+			public int ConvertBackCalls { get; private set; }
+
+			public object Convert(object value, Type targetType, object parameter, CultureInfo culture) =>
+				Math.Round((double)value);
+
+			public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture)
+			{
+				ConvertBackCalls++;
+				return value;
+			}
+		}
+
 		public class ClampedValueViewModel : INotifyPropertyChanged
 		{
 			double _amount;

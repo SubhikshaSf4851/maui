@@ -740,7 +740,7 @@ namespace Microsoft.Maui.Controls
 			if (property.CoerceValue != null)
 			{
 				var coercedValue = property.CoerceValue(this, value);
-				wasCoerced = !IsSameValue(property, value, coercedValue);
+				wasCoerced = converted && !IsSameValue(property, value, coercedValue);
 				value = coercedValue;
 			}
 
@@ -836,7 +836,9 @@ namespace Microsoft.Maui.Controls
 			BindingBase binding = context.Bindings.GetValue();
 
 			if (binding != null && !currentlyApplying &&
-				(notify || (!silent && sameValue && wasCoerced && binding.GetRealizedMode(property) == BindingMode.TwoWay)))
+				(notify || (!silent && sameValue && wasCoerced &&
+					specificity == context.Bindings.GetSpecificity() &&
+					binding.GetRealizedMode(property) == BindingMode.TwoWay)))
 			{
 				_applying = true;
 				try
