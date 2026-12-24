@@ -2135,6 +2135,52 @@ namespace Microsoft.Maui.Controls.Core.UnitTests
 		}
 
 		[Fact]
+		public void OneWayClampedValueDoesNotReadSourceOwner()
+		{
+			var child = new ClampedValueViewModel();
+			var parent = new ThrowOnSecondChildReadViewModel(child);
+			var slider = new Slider { Maximum = 1, BindingContext = parent };
+			slider.SetBinding(Slider.ValueProperty, new Binding("Child.Amount", BindingMode.OneWay));
+			parent.ThrowOnSecondRead = true;
+
+			child.UpdateAmount(5);
+
+			Assert.Equal(1d, slider.Value);
+			Assert.Equal(1, parent.ChildReads);
+			Assert.Equal(5d, child.Amount);
+
+			parent.ResetChildReads();
+			child.UpdateAmount(7);
+
+			Assert.Equal(1d, slider.Value);
+			Assert.Equal(1, parent.ChildReads);
+			Assert.Equal(7d, child.Amount);
+		}
+
+		public class ThrowOnSecondChildReadViewModel
+		{
+			readonly ClampedValueViewModel _child;
+
+			public ThrowOnSecondChildReadViewModel(ClampedValueViewModel child) => _child = child;
+
+			public bool ThrowOnSecondRead { get; set; }
+			public int ChildReads { get; private set; }
+
+			public void ResetChildReads() => ChildReads = 0;
+
+			public ClampedValueViewModel Child
+			{
+				get
+				{
+					if (ThrowOnSecondRead && ++ChildReads > 1)
+						throw new InvalidOperationException("Child was read again.");
+
+					return _child;
+				}
+			}
+		}
+
+		[Fact]
 		public void DirectClampedAssignmentDoesNotWriteBackUnchangedTarget()
 		{
 			var vm = new ClampedValueViewModel();

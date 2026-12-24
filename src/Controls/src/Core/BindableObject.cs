@@ -767,7 +767,8 @@ namespace Microsoft.Maui.Controls
 				specificity == context.Bindings.GetSpecificity() ? context.Bindings.GetValue() : null;
 			int originatingBindingVersion = context.BindingVersion;
 			int originatingSourceUpdateVersion = context.SourceUpdateVersion;
-			object originatingSourceOwner = originatingBinding?.GetSourceOwner();
+			object originatingSourceOwner = originatingBinding?.GetRealizedMode(property) == BindingMode.TwoWay
+				? originatingBinding.GetSourceOwner() : null;
 
 			bool currentlyApplying = _applying;
 
@@ -862,8 +863,8 @@ namespace Microsoft.Maui.Controls
 				(notify || (!silent && sameValue && ReferenceEquals(binding, originatingBinding) &&
 					originatingBindingVersion == context.BindingVersion &&
 					originatingSourceUpdateVersion == context.SourceUpdateVersion &&
-					originatingSourceOwner is not null && ReferenceEquals(originatingSourceOwner, binding.GetSourceOwner()) &&
-					binding.GetRealizedMode(property) == BindingMode.TwoWay)))
+					binding.GetRealizedMode(property) == BindingMode.TwoWay &&
+					originatingSourceOwner is not null && ReferenceEquals(originatingSourceOwner, binding.GetSourceOwner()))))
 			{
 				_applying = true;
 				try
