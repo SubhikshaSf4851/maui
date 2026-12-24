@@ -746,9 +746,13 @@ namespace Microsoft.Maui.Controls
 			}
 
 			BindablePropertyContext context = GetOrCreateContext(property);
+			if (converted && context.Bindings.Count > 0 && specificity == context.Bindings.GetSpecificity())
+				context.SourceUpdateVersion++;
 			BindingBase originatingBinding = wasCoerced && context.Bindings.Count > 0 &&
 				specificity == context.Bindings.GetSpecificity() ? context.Bindings.GetValue() : null;
 			int originatingBindingVersion = context.BindingVersion;
+			int originatingSourceUpdateVersion = context.SourceUpdateVersion;
+			object originatingSourceOwner = originatingBinding?.GetSourceOwner();
 
 			bool currentlyApplying = _applying;
 
@@ -758,13 +762,13 @@ namespace Microsoft.Maui.Controls
 				if (delayQueue == null)
 					context.DelayedSetters = delayQueue = new Queue<SetValueArgs>();
 
-				delayQueue.Enqueue(new SetValueArgs(property, context, value, currentlyApplying, attributes, specificity, originatingBinding, originatingBindingVersion));
+				delayQueue.Enqueue(new SetValueArgs(property, context, value, currentlyApplying, attributes, specificity, originatingBinding, originatingBindingVersion, originatingSourceUpdateVersion, originatingSourceOwner));
 			}
 			else
 			{
 				var silent = (privateAttributes & SetValuePrivateFlags.Silent) != 0;
 				context.Attributes |= BindableContextAttributes.IsBeingSet;
-				SetValueActual(property, context, value, currentlyApplying, attributes, specificity, silent, originatingBinding, originatingBindingVersion);
+				SetValueActual(property, context, value, currentlyApplying, attributes, specificity, silent, originatingBinding, originatingBindingVersion, originatingSourceUpdateVersion, originatingSourceOwner);
 
 				Queue<SetValueArgs> delayQueue = context.DelayedSetters;
 				if (delayQueue != null)
@@ -773,7 +777,7 @@ namespace Microsoft.Maui.Controls
 					{
 						SetValueArgs s = delayQueue.Dequeue();
 						if (s != null)
-							SetValueActual(s.Property, s.Context, s.Value, s.CurrentlyApplying, s.Attributes, s.Specificity, silent, s.OriginatingBinding, s.OriginatingBindingVersion);
+							SetValueActual(s.Property, s.Context, s.Value, s.CurrentlyApplying, s.Attributes, s.Specificity, silent, s.OriginatingBinding, s.OriginatingBindingVersion, s.OriginatingSourceUpdateVersion, s.OriginatingSourceOwner);
 					}
 
 					context.DelayedSetters = null;
@@ -783,7 +787,7 @@ namespace Microsoft.Maui.Controls
 			}
 		}
 
-		void SetValueActual(BindableProperty property, BindablePropertyContext context, object value, bool currentlyApplying, SetValueFlags attributes, SetterSpecificity specificity, bool silent = false, BindingBase originatingBinding = null, int originatingBindingVersion = 0)
+		void SetValueActual(BindableProperty property, BindablePropertyContext context, object value, bool currentlyApplying, SetValueFlags attributes, SetterSpecificity specificity, bool silent = false, BindingBase originatingBinding = null, int originatingBindingVersion = 0, int originatingSourceUpdateVersion = 0, object originatingSourceOwner = null)
 		{
 			var specificityAndValue = context.Values.GetSpecificityAndValue();
 			var original = specificityAndValue.Value;
@@ -842,6 +846,8 @@ namespace Microsoft.Maui.Controls
 			if (binding != null && !currentlyApplying &&
 				(notify || (!silent && sameValue && ReferenceEquals(binding, originatingBinding) &&
 					originatingBindingVersion == context.BindingVersion &&
+					originatingSourceUpdateVersion == context.SourceUpdateVersion &&
+					originatingSourceOwner is not null && ReferenceEquals(originatingSourceOwner, binding.GetSourceOwner()) &&
 					binding.GetRealizedMode(property) == BindingMode.TwoWay)))
 			{
 				_applying = true;
@@ -1070,6 +1076,7 @@ namespace Microsoft.Maui.Controls
 
 			public SetterSpecificityList<BindingBase> Bindings;
 			public int BindingVersion;
+			public int SourceUpdateVersion;
 
 			public Queue<SetValueArgs> DelayedSetters;
 			public BindableProperty Property;
@@ -1097,8 +1104,10 @@ namespace Microsoft.Maui.Controls
 			public readonly SetterSpecificity Specificity;
 			public readonly BindingBase OriginatingBinding;
 			public readonly int OriginatingBindingVersion;
+			public readonly int OriginatingSourceUpdateVersion;
+			public readonly object OriginatingSourceOwner;
 
-			public SetValueArgs(BindableProperty property, BindablePropertyContext context, object value, bool currentlyApplying, SetValueFlags attributes, SetterSpecificity specificity, BindingBase originatingBinding, int originatingBindingVersion)
+			public SetValueArgs(BindableProperty property, BindablePropertyContext context, object value, bool currentlyApplying, SetValueFlags attributes, SetterSpecificity specificity, BindingBase originatingBinding, int originatingBindingVersion, int originatingSourceUpdateVersion, object originatingSourceOwner)
 			{
 				Property = property;
 				Context = context;
@@ -1108,6 +1117,8 @@ namespace Microsoft.Maui.Controls
 				Specificity = specificity;
 				OriginatingBinding = originatingBinding;
 				OriginatingBindingVersion = originatingBindingVersion;
+				OriginatingSourceUpdateVersion = originatingSourceUpdateVersion;
+				OriginatingSourceOwner = originatingSourceOwner;
 			}
 		}
 	}

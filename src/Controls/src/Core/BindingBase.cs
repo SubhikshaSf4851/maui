@@ -276,6 +276,8 @@ namespace Microsoft.Maui.Controls
 
 		internal virtual object GetTargetValue(object value, Type sourcePropertyType) => value;
 
+		internal virtual object GetSourceOwner() => null;
+
 		internal static bool TryGetSynchronizedCollection(IEnumerable collection, out CollectionSynchronizationContext synchronizationContext)
 		{
 			if (collection == null)

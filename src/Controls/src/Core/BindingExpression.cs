@@ -119,6 +119,39 @@ namespace Microsoft.Maui.Controls
 			ClearAncestryChangeSubscriptions();
 		}
 
+		internal object GetSourceOwner()
+		{
+			if (_weakSource?.TryGetTarget(out object current) != true)
+			{
+				return null;
+			}
+
+			for (var partIndex = 0; partIndex < _parts.Count - 1; partIndex++)
+			{
+				var part = _parts[partIndex];
+				if (part.IsSelf)
+				{
+					continue;
+				}
+				if (current is null)
+				{
+					return null;
+				}
+
+				TypeInfo currentType = current is IReflectableType reflectable ? reflectable.GetTypeInfo() : current.GetType().GetTypeInfo();
+				if (part.LastGetter is null || !part.LastGetter.DeclaringType.GetTypeInfo().IsAssignableFrom(currentType))
+				{
+					SetupPart(currentType, part);
+				}
+				if (!part.TryGetValue(current, out current))
+				{
+					return null;
+				}
+			}
+
+			return current;
+		}
+
 		/// <summary>
 		///     Applies the binding expression to a previously set source or target.
 		/// </summary>

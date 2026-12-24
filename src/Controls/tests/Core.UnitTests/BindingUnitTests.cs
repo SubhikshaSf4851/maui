@@ -2213,6 +2213,110 @@ namespace Microsoft.Maui.Controls.Core.UnitTests
 			Assert.Equal(0.96, replacementSource.Amount);
 		}
 
+		[Theory]
+		[InlineData(true, false)]
+		[InlineData(false, false)]
+		[InlineData(true, true)]
+		[InlineData(false, true)]
+		public void QueuedClampedValueDoesNotWriteBackAfterChildChange(bool notifyChildChange, bool useTypedBinding)
+		{
+			var originalChild = new ClampedValueViewModel();
+			var replacementChild = new ClampedValueViewModel();
+			replacementChild.UpdateAmount(0.96);
+			var parent = new ClampedParentViewModel { NotifyChildChanges = notifyChildChange, Child = originalChild };
+			var slider = new Slider { Maximum = 1, BindingContext = parent };
+			var converter = new RoundingValueConverter();
+			BindingBase binding = useTypedBinding
+				? new TypedBinding<ClampedParentViewModel, double>(
+					source => (source.Child.Amount, true),
+					(source, value) => source.Child.Amount = value,
+					new[]
+					{
+						new Tuple<Func<ClampedParentViewModel, object>, string>(source => source, nameof(ClampedParentViewModel.Child)),
+						new Tuple<Func<ClampedParentViewModel, object>, string>(source => source.Child, nameof(ClampedValueViewModel.Amount))
+					})
+				{ Mode = BindingMode.TwoWay, Converter = converter }
+				: new Binding("Child.Amount", BindingMode.TwoWay, converter: converter);
+			slider.SetBinding(Slider.ValueProperty, binding);
+
+			bool switched = false;
+			slider.ValueChanged += (_, _) =>
+			{
+				if (switched)
+					return;
+
+				switched = true;
+				originalChild.UpdateAmount(7);
+				parent.Child = replacementChild;
+			};
+
+			originalChild.UpdateAmount(5);
+
+			Assert.True(switched);
+			Assert.Equal(1d, slider.Value);
+			Assert.Equal(0.96, replacementChild.Amount);
+		}
+
+		[Theory]
+		[InlineData(false)]
+		[InlineData(true)]
+		public void QueuedClampedValueDoesNotWriteBackAfterNewerSourceUpdate(bool useTypedBinding)
+		{
+			var child = new ClampedValueViewModel();
+			var parent = new ClampedParentViewModel { Child = child };
+			var slider = new Slider { Maximum = 1, BindingContext = parent };
+			var converter = new RoundingValueConverter();
+			BindingBase binding = useTypedBinding
+				? new TypedBinding<ClampedParentViewModel, double>(
+					source => (source.Child.Amount, true),
+					(source, value) => source.Child.Amount = value,
+					new[]
+					{
+						new Tuple<Func<ClampedParentViewModel, object>, string>(source => source, nameof(ClampedParentViewModel.Child)),
+						new Tuple<Func<ClampedParentViewModel, object>, string>(source => source.Child, nameof(ClampedValueViewModel.Amount))
+					})
+				{ Mode = BindingMode.TwoWay, Converter = converter }
+				: new Binding("Child.Amount", BindingMode.TwoWay, converter: converter);
+			slider.SetBinding(Slider.ValueProperty, binding);
+
+			bool updated = false;
+			slider.ValueChanged += (_, _) =>
+			{
+				if (updated)
+					return;
+
+				updated = true;
+				child.UpdateAmount(7);
+				child.UpdateAmount(0.96);
+			};
+
+			child.UpdateAmount(5);
+
+			Assert.True(updated);
+			Assert.Equal(1d, slider.Value);
+			Assert.Equal(0.96, child.Amount);
+		}
+
+		public class ClampedParentViewModel : INotifyPropertyChanged
+		{
+			ClampedValueViewModel _child;
+
+			public bool NotifyChildChanges { get; set; } = true;
+
+			public ClampedValueViewModel Child
+			{
+				get => _child;
+				set
+				{
+					_child = value;
+					if (NotifyChildChanges)
+						PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Child)));
+				}
+			}
+
+			public event PropertyChangedEventHandler PropertyChanged;
+		}
+
 		class RoundingValueConverter : IValueConverter
 		{
 			public int ConvertBackCalls { get; private set; }

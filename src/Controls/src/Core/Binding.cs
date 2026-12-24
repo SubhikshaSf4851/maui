@@ -161,6 +161,8 @@ namespace Microsoft.Maui.Controls
 			_expression.Apply(fromTarget);
 		}
 
+		internal override object GetSourceOwner() => _expression?.GetSourceOwner();
+
 		internal override void Apply(object context, BindableObject bindObj, BindableProperty targetProperty, bool fromBindingContextChanged, SetterSpecificity specificity)
 		{
 			object src = _source;

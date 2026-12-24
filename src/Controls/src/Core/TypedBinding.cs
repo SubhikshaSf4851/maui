@@ -298,6 +298,35 @@ namespace Microsoft.Maui.Controls.Internals
 			return value;
 		}
 
+		internal override object GetSourceOwner()
+		{
+			if (!_weakSource.TryGetTarget(out var source) || source is not TSource typedSource)
+			{
+				return null;
+			}
+
+			if (_handlers is null)
+			{
+				return source;
+			}
+
+			object owner = source;
+			for (var handlerIndex = 0; handlerIndex < _handlers.Length; handlerIndex++)
+			{
+				if (_handlers[handlerIndex] is null)
+				{
+					continue;
+				}
+				owner = _handlers[handlerIndex].PartGetter(typedSource);
+				if (owner is null)
+				{
+					return null;
+				}
+			}
+
+			return owner;
+		}
+
 		internal override void Unapply(bool fromBindingContextChanged = false)
 		{
 			if (Source != null && fromBindingContextChanged && IsApplied)
