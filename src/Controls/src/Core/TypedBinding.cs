@@ -429,11 +429,15 @@ namespace Microsoft.Maui.Controls.Internals
 				}
 				// The converter returned Binding.DoNothing: don't update the target
 				if (ReferenceEquals(value, MultiBinding.DoNothing))
+				{
+					target.InvalidatePendingBindingWriteBack(property, this, specificity);
 					return;
+				}
 
 				// Skip TryConvert when types match and no converter
 				if (!_skipConvert && !BindingExpressionHelper.TryConvert(ref value, property, property.ReturnType, true))
 				{
+					target.InvalidatePendingBindingWriteBack(property, this, specificity);
 					BindingDiagnostics.SendBindingFailure(this, sourceObject, target, property, "Binding", BindingExpression.CannotConvertTypeErrorMessage, value, property.ReturnType);
 					return;
 				}

@@ -718,6 +718,18 @@ namespace Microsoft.Maui.Controls
 		internal void SetValueCore(BindableProperty property, object value, SetValueFlags attributes, SetValuePrivateFlags privateAttributes)
 			=> SetValueCore(property, value, attributes, privateAttributes, new SetterSpecificity());
 
+		internal void InvalidatePendingBindingWriteBack(BindableProperty property, BindingBase binding, SetterSpecificity specificity)
+		{
+			if (GetContext(property) is { } context && ReferenceEquals(binding, context.Bindings.GetValue()))
+				InvalidatePendingBindingWriteBack(context, specificity);
+		}
+
+		static void InvalidatePendingBindingWriteBack(BindablePropertyContext context, SetterSpecificity specificity)
+		{
+			if (context.Bindings.Count > 0 && specificity == context.Bindings.GetSpecificity())
+				context.SourceUpdateVersion++;
+		}
+
 		internal void SetValueCore(BindableProperty property, object value, SetValueFlags attributes, SetValuePrivateFlags privateAttributes, SetterSpecificity specificity)
 		{
 			if (property == null)
@@ -733,6 +745,9 @@ namespace Microsoft.Maui.Controls
 
 			if (property.ValidateValue != null && !property.ValidateValue(this, value))
 			{
+				if (converted && GetContext(property) is { } existingContext)
+					InvalidatePendingBindingWriteBack(existingContext, specificity);
+
 				MauiLogger<BindableObject>.Log(LogLevel.Warning, $"Value is an invalid value for {property.PropertyName}");
 				return;
 			}
@@ -746,8 +761,8 @@ namespace Microsoft.Maui.Controls
 			}
 
 			BindablePropertyContext context = GetOrCreateContext(property);
-			if (converted && context.Bindings.Count > 0 && specificity == context.Bindings.GetSpecificity())
-				context.SourceUpdateVersion++;
+			if (converted)
+				InvalidatePendingBindingWriteBack(context, specificity);
 			BindingBase originatingBinding = wasCoerced && context.Bindings.Count > 0 &&
 				specificity == context.Bindings.GetSpecificity() ? context.Bindings.GetValue() : null;
 			int originatingBindingVersion = context.BindingVersion;

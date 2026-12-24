@@ -2258,14 +2258,16 @@ namespace Microsoft.Maui.Controls.Core.UnitTests
 		}
 
 		[Theory]
-		[InlineData(false)]
-		[InlineData(true)]
-		public void QueuedClampedValueDoesNotWriteBackAfterNewerSourceUpdate(bool useTypedBinding)
+		[InlineData(false, 0.96)]
+		[InlineData(true, 0.96)]
+		[InlineData(false, -1)]
+		[InlineData(true, -1)]
+		public void QueuedClampedValueDoesNotWriteBackAfterNewerSourceUpdate(bool useTypedBinding, double newerAmount)
 		{
 			var child = new ClampedValueViewModel();
 			var parent = new ClampedParentViewModel { Child = child };
 			var slider = new Slider { Maximum = 1, BindingContext = parent };
-			var converter = new RoundingValueConverter();
+			var converter = new RoundingValueConverter { SkipNegativeValues = true };
 			BindingBase binding = useTypedBinding
 				? new TypedBinding<ClampedParentViewModel, double>(
 					source => (source.Child.Amount, true),
@@ -2287,14 +2289,15 @@ namespace Microsoft.Maui.Controls.Core.UnitTests
 
 				updated = true;
 				child.UpdateAmount(7);
-				child.UpdateAmount(0.96);
+				child.UpdateAmount(newerAmount);
 			};
 
 			child.UpdateAmount(5);
 
 			Assert.True(updated);
 			Assert.Equal(1d, slider.Value);
-			Assert.Equal(0.96, child.Amount);
+			Assert.Equal(newerAmount, child.Amount);
+			Assert.Equal(1, converter.ConvertBackCalls);
 		}
 
 		public class ClampedParentViewModel : INotifyPropertyChanged
@@ -2321,8 +2324,13 @@ namespace Microsoft.Maui.Controls.Core.UnitTests
 		{
 			public int ConvertBackCalls { get; private set; }
 
-			public object Convert(object value, Type targetType, object parameter, CultureInfo culture) =>
-				Math.Round((double)value);
+			public bool SkipNegativeValues { get; set; }
+
+			public object Convert(object value, Type targetType, object parameter, CultureInfo culture)
+			{
+				var amount = (double)value;
+				return SkipNegativeValues && amount < 0 ? Binding.DoNothing : Math.Round(amount);
+			}
 
 			public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture)
 			{

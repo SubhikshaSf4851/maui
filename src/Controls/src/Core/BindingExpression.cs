@@ -209,10 +209,14 @@ namespace Microsoft.Maui.Controls
 
 				// The converter returned Binding.DoNothing: don't update the target
 				if (ReferenceEquals(value, MultiBinding.DoNothing))
+				{
+					target.InvalidatePendingBindingWriteBack(property, Binding, specificity);
 					return;
+				}
 
 				if (!BindingExpressionHelper.TryConvert(ref value, property, property.ReturnType, true))
 				{
+					target.InvalidatePendingBindingWriteBack(property, Binding, specificity);
 					BindingDiagnostics.SendBindingFailure(Binding, current, target, property, "Binding", CannotConvertTypeErrorMessage, value, property.ReturnType);
 					return;
 				}
