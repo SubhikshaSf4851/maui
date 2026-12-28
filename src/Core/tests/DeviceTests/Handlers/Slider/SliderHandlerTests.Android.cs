@@ -13,6 +13,88 @@ namespace Microsoft.Maui.DeviceTests
 {
 	public partial class SliderHandlerTests
 	{
+		[Theory]
+		[InlineData(false)]
+		[InlineData(true)]
+		public Task ColorsResetToDefaults(bool initiallyColored)
+		{
+			return InvokeOnMainThreadAsync(async () =>
+			{
+				var defaultSlider = GetNativeSlider(CreateHandler(new SliderStub { Maximum = 1, Value = 0.5 }));
+				using var expected = await defaultSlider.ToBitmap(MauiContext);
+				var slider = new SliderStub
+				{
+					Maximum = 1,
+					Value = 0.5,
+					MinimumTrackColor = initiallyColored ? Colors.Red : null,
+					MaximumTrackColor = initiallyColored ? Colors.Red : null,
+					ThumbColor = initiallyColored ? Colors.Red : null,
+				};
+				var handler = CreateHandler(slider);
+				var platformSlider = GetNativeSlider(handler);
+
+				foreach (var color in new[] { Colors.Red, Colors.Blue })
+				{
+					SetColors(color);
+					await platformSlider.AssertContainsColor(color, MauiContext);
+
+					SetColors(null);
+					using var actual = await platformSlider.ToBitmap(MauiContext);
+					await expected.AssertEqualAsync(actual);
+				}
+
+				void SetColors(Color color)
+				{
+					slider.MinimumTrackColor = color;
+					slider.MaximumTrackColor = color;
+					slider.ThumbColor = color;
+					handler.UpdateValue(nameof(ISlider.MinimumTrackColor));
+					handler.UpdateValue(nameof(ISlider.MaximumTrackColor));
+					handler.UpdateValue(nameof(ISlider.ThumbColor));
+				}
+			});
+		}
+
+		[Theory]
+		[InlineData(false)]
+		[InlineData(true)]
+		public Task MaterialSliderColorsResetToDefaults(bool initiallyColored)
+		{
+			return InvokeOnMainThreadAsync(() =>
+			{
+				using var platformSlider = new Google.Android.Material.Slider.Slider(
+					MauiMaterialContextThemeWrapper.Create(MauiContext.Context, true));
+				var minimumTrackColor = platformSlider.TrackActiveTintList;
+				var maximumTrackColor = platformSlider.TrackInactiveTintList;
+				var thumbColor = platformSlider.ThumbTintList;
+				var slider = new SliderStub();
+				SetColors(initiallyColored ? Colors.Red : null);
+
+				foreach (var color in new[] { Colors.Red, Colors.Blue })
+				{
+					SetColors(color);
+					Assert.Equal(color.ToPlatform().ToArgb(), platformSlider.TrackActiveTintList.DefaultColor);
+					Assert.Equal(color.ToPlatform().ToArgb(), platformSlider.TrackInactiveTintList.DefaultColor);
+					Assert.Equal(color.ToPlatform().ToArgb(), platformSlider.ThumbTintList.DefaultColor);
+
+					SetColors(null);
+					Assert.Equal(minimumTrackColor, platformSlider.TrackActiveTintList);
+					Assert.Equal(maximumTrackColor, platformSlider.TrackInactiveTintList);
+					Assert.Equal(thumbColor, platformSlider.ThumbTintList);
+				}
+
+				void SetColors(Color color)
+				{
+					slider.MinimumTrackColor = color;
+					slider.MaximumTrackColor = color;
+					slider.ThumbColor = color;
+					platformSlider.UpdateMinimumTrackColor(slider);
+					platformSlider.UpdateMaximumTrackColor(slider);
+					platformSlider.UpdateThumbColor(slider);
+				}
+			});
+		}
+
 		[Fact(DisplayName = "Thumb Color Initializes Correctly")]
 		public async Task ThumbColorInitializesCorrectly()
 		{

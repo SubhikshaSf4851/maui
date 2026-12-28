@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Runtime.CompilerServices;
 using System.Threading.Tasks;
 using Android.Content;
 using Android.Content.Res;
@@ -14,6 +15,8 @@ namespace Microsoft.Maui.Platform
 	public static class SliderExtensions
 	{
 		public const double PlatformMaxValue = int.MaxValue;
+
+		static readonly ConditionalWeakTable<Slider, DefaultMaterialSliderColors> s_defaultMaterialColors = new();
 
 		//Material 2 design spec - https://m2.material.io/components/sliders/android#discrete-slider
 		//Additional info - https://github.com/material-components/material-components-android/blob/60b0325b39741784fca4d7aba079b65453bc7c66/lib/java/com/google/android/material/slider/res/values/dimens.xml#L27
@@ -53,53 +56,91 @@ namespace Microsoft.Maui.Platform
 
 		public static void UpdateMinimumTrackColor(this SeekBar seekBar, ISlider slider)
 		{
-			if (slider.MinimumTrackColor is not null)
+			var track = (seekBar.ProgressDrawable?.Mutate() as LayerDrawable)?.FindDrawableByLayerId(global::Android.Resource.Id.Progress);
+			if (slider.MinimumTrackColor is null)
 			{
-				seekBar.ProgressTintList = ColorStateList.ValueOf(slider.MinimumTrackColor.ToPlatform());
-				seekBar.ProgressTintMode = PorterDuff.Mode.SrcIn;
+				track?.ClearColorFilter();
+			}
+			else
+			{
+				track?.SetColorFilter(new PorterDuffColorFilter(slider.MinimumTrackColor.ToPlatform(), PorterDuff.Mode.SrcIn!));
 			}
 		}
 
 		public static void UpdateMinimumTrackColor(this Slider mSlider, ISlider slider)
 		{
-			if (slider.MinimumTrackColor is not null)
-			{
-				mSlider.TrackActiveTintList = ColorStateList.ValueOf(slider.MinimumTrackColor.ToPlatform());
-			}
+			var defaults = s_defaultMaterialColors.GetValue(mSlider, static view => new DefaultMaterialSliderColors(view));
+			mSlider.TrackActiveTintList = slider.MinimumTrackColor is null
+				? defaults.MinimumTrackColor
+				: ColorStateList.ValueOf(slider.MinimumTrackColor.ToPlatform());
 		}
 
 		public static void UpdateMaximumTrackColor(this SeekBar seekBar, ISlider slider)
 		{
-			if (slider.MaximumTrackColor is not null)
+			var track = (seekBar.ProgressDrawable?.Mutate() as LayerDrawable)?.FindDrawableByLayerId(global::Android.Resource.Id.Background);
+			if (slider.MaximumTrackColor is null)
 			{
-				seekBar.ProgressBackgroundTintList = ColorStateList.ValueOf(slider.MaximumTrackColor.ToPlatform());
-				seekBar.ProgressBackgroundTintMode = PorterDuff.Mode.SrcIn;
+				track?.ClearColorFilter();
+			}
+			else
+			{
+				track?.SetColorFilter(new PorterDuffColorFilter(slider.MaximumTrackColor.ToPlatform(), PorterDuff.Mode.SrcIn!));
 			}
 		}
 
 		public static void UpdateMaximumTrackColor(this Slider mSlider, ISlider slider)
 		{
-			if (slider.MaximumTrackColor is not null)
+			var defaults = s_defaultMaterialColors.GetValue(mSlider, static view => new DefaultMaterialSliderColors(view));
+			mSlider.TrackInactiveTintList = slider.MaximumTrackColor is null
+				? defaults.MaximumTrackColor
+				: ColorStateList.ValueOf(slider.MaximumTrackColor.ToPlatform());
+		}
+
+		public static void UpdateThumbColor(this SeekBar seekBar, ISlider slider)
+		{
+			if (slider.ThumbColor is not null)
 			{
-				mSlider.TrackInactiveTintList = ColorStateList.ValueOf(slider.MaximumTrackColor.ToPlatform());
+				seekBar.Thumb?.SetColorFilter(slider.ThumbColor, FilterMode.SrcIn);
+			}
+			else if (slider.ThumbImageSource is null && seekBar.Context is Context context)
+			{
+				SetDefaultThumb(seekBar, slider, context);
+			}
+			else
+			{
+				seekBar.Thumb?.ClearColorFilter();
 			}
 		}
 
-		public static void UpdateThumbColor(this SeekBar seekBar, ISlider slider) =>
-			seekBar.Thumb?.SetColorFilter(slider.ThumbColor, FilterMode.SrcIn);
-
 		public static void UpdateThumbColor(this Slider mSlider, ISlider slider)
 		{
+			var defaults = s_defaultMaterialColors.GetValue(mSlider, static view => new DefaultMaterialSliderColors(view));
 			if (slider.ThumbImageSource is not null && slider.Handler is not null)
 			{
 				var provider = slider.Handler.GetRequiredService<IImageSourceServiceProvider>();
 				mSlider.UpdateThumbImageSourceAsync(slider, provider)
 					.FireAndForget();
 			}
-			else if (slider.ThumbColor is not null)
+			else
 			{
-				mSlider.ThumbTintList = ColorStateList.ValueOf(slider.ThumbColor.ToPlatform());
+				mSlider.ThumbTintList = slider.ThumbColor is null
+					? defaults.ThumbColor
+					: ColorStateList.ValueOf(slider.ThumbColor.ToPlatform());
 			}
+		}
+
+		sealed class DefaultMaterialSliderColors
+		{
+			public DefaultMaterialSliderColors(Slider slider)
+			{
+				MinimumTrackColor = slider.TrackActiveTintList;
+				MaximumTrackColor = slider.TrackInactiveTintList;
+				ThumbColor = slider.ThumbTintList;
+			}
+
+			public ColorStateList MinimumTrackColor { get; }
+			public ColorStateList MaximumTrackColor { get; }
+			public ColorStateList ThumbColor { get; }
 		}
 
 		public static async Task UpdateThumbImageSourceAsync(this SeekBar seekBar, ISlider slider, IImageSourceServiceProvider provider)
@@ -161,10 +202,10 @@ namespace Microsoft.Maui.Platform
 		{
 			seekBar.SetThumb(context.GetDrawable(Resource.Drawable.abc_seekbar_thumb_material));
 
-			if (slider.ThumbColor is null && context.Theme is not null)
+			if (slider.ThumbColor is null)
 			{
 				using var value = new TypedValue();
-				if (context.Theme.ResolveAttribute(global::Android.Resource.Attribute.ColorAccent, value, true))
+				if (context.Theme?.ResolveAttribute(global::Android.Resource.Attribute.ColorAccent, value, true) == true)
 				{
 					seekBar.Thumb?.SetColorFilter(new Color(value.Data), FilterMode.SrcIn);
 				}
