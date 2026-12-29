@@ -1,12 +1,62 @@
 ﻿using System;
 using System.Threading.Tasks;
+using Microsoft.Maui.DeviceTests.Stubs;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Media;
 using Xunit;
+using static Microsoft.Maui.DeviceTests.AssertHelpers;
 
 namespace Microsoft.Maui.DeviceTests
 {
 	public partial class TimePickerHandlerTests
 	{
+		[Fact]
+		public async Task IsOpenResetsWhenNativePopupCloses()
+		{
+			var timePicker = new TimePickerStub
+			{
+				Time = TimeSpan.FromHours(10),
+				Width = 200,
+				Height = 50
+			};
+
+			await AttachAndRun(timePicker, async handler =>
+			{
+				var platformView = handler.PlatformView;
+
+				try
+				{
+					timePicker.IsOpen = true;
+					handler.UpdateValue(nameof(ITimePicker.IsOpen));
+
+					await AssertEventually(() =>
+					{
+						foreach (var openPopup in VisualTreeHelper.GetOpenPopupsForXamlRoot(platformView.XamlRoot))
+						{
+							if (openPopup.Child is TimePickerFlyoutPresenter)
+								return true;
+						}
+
+						return false;
+					});
+
+					var popup = Assert.Single(VisualTreeHelper.GetOpenPopupsForXamlRoot(platformView.XamlRoot),
+						popup => popup.Child is TimePickerFlyoutPresenter);
+					popup.IsOpen = false;
+
+					await AssertEventually(() => !timePicker.IsOpen);
+				}
+				finally
+				{
+					foreach (var popup in VisualTreeHelper.GetOpenPopupsForXamlRoot(platformView.XamlRoot))
+					{
+						if (popup.Child is TimePickerFlyoutPresenter)
+							popup.IsOpen = false;
+					}
+				}
+			});
+		}
+
 		TimePicker GetNativeTimePicker(TimePickerHandler timePickerHandler) =>
 			timePickerHandler.PlatformView;
 
