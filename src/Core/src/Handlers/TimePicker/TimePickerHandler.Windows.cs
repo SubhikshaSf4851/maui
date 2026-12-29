@@ -17,12 +17,14 @@ namespace Microsoft.Maui.Handlers
 			base.ConnectHandler(platformView);
 			platformView.SelectedTimeChanged += OnSelectedTimeChanged;
 			platformView.LosingFocus += OnLosingFocus;
+			platformView.LostFocus += OnLostFocus;
 		}
 
 		protected override void DisconnectHandler(TimePicker platformView)
 		{
 			platformView.SelectedTimeChanged -= OnSelectedTimeChanged;
 			platformView.LosingFocus -= OnLosingFocus;
+			platformView.LostFocus -= OnLostFocus;
 
 			if (_timePickerPopup is Popup popup)
 			{
@@ -94,7 +96,13 @@ namespace Microsoft.Maui.Handlers
 
 			_timePickerPopup = popup;
 			popup.Closed += OnPopupClosed;
-			VirtualView.IsOpen = true;
+		}
+
+		void OnLostFocus(object sender, RoutedEventArgs e)
+		{
+			// LostFocus is asynchronous, so Opened handlers can safely move focus.
+			if (VirtualView is not null && _timePickerPopup is { IsOpen: true })
+				VirtualView.IsOpen = true;
 		}
 
 		void OnPopupClosed(object? sender, object e)

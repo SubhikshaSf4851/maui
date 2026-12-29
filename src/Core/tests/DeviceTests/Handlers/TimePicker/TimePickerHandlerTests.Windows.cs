@@ -10,8 +10,10 @@ namespace Microsoft.Maui.DeviceTests
 {
 	public partial class TimePickerHandlerTests
 	{
-		[Fact]
-		public async Task IsOpenResetsWhenNativePopupCloses()
+		[Theory]
+		[InlineData(false)]
+		[InlineData(true)]
+		public async Task IsOpenTracksPopupClosure(bool closeFromCode)
 		{
 			var timePicker = new TimePickerStub
 			{
@@ -42,9 +44,17 @@ namespace Microsoft.Maui.DeviceTests
 
 					var popup = Assert.Single(VisualTreeHelper.GetOpenPopupsForXamlRoot(platformView.XamlRoot),
 						popup => popup.Child is TimePickerFlyoutPresenter);
-					popup.IsOpen = false;
+					if (closeFromCode)
+					{
+						timePicker.IsOpen = false;
+						handler.UpdateValue(nameof(ITimePicker.IsOpen));
+					}
+					else
+					{
+						popup.IsOpen = false;
+					}
 
-					await AssertEventually(() => !timePicker.IsOpen);
+					await AssertEventually(() => !popup.IsOpen && !timePicker.IsOpen);
 				}
 				finally
 				{
