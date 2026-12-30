@@ -388,6 +388,80 @@ namespace Microsoft.Maui.DeviceTests
 			});
 		}
 
+		[Fact]
+		public async Task OverlappingLayoutWithoutGesturesBlocksUnderlyingTap()
+		{
+			EnsureHandlerCreated(builder =>
+			{
+				builder.ConfigureMauiHandlers(handlers => handlers.AddHandler<Grid, LayoutHandler>());
+			});
+
+			var underlying = new Grid();
+			var overlay = new Grid
+			{
+				HeightRequest = 100,
+				VerticalOptions = LayoutOptions.End,
+				BackgroundColor = Colors.Red
+			};
+			var layout = new Grid { WidthRequest = 200, HeightRequest = 200, Children = { underlying, overlay } };
+			var taps = 0;
+			underlying.GestureRecognizers.Add(new TapGestureRecognizer { Command = new Command(() => taps++) });
+
+			await CreateHandlerAndAddToWindow<LayoutHandler>(layout, async handler =>
+			{
+				var platformLayout = handler.PlatformView;
+				await overlay.ToPlatform().WaitForLayoutOrNonZeroSize();
+				var x = platformLayout.Width / 2f;
+				var uncoveredY = platformLayout.Height / 4f;
+				var coveredY = platformLayout.Height * 0.75f;
+
+				Tap(uncoveredY);
+				Assert.Equal(1, taps);
+
+				Tap(coveredY);
+				Assert.Equal(1, taps);
+
+				overlay.InputTransparent = true;
+				Tap(coveredY);
+				Assert.Equal(2, taps);
+
+				overlay.InputTransparent = false;
+				Tap(coveredY);
+				Assert.Equal(2, taps);
+
+				void Tap(float y)
+				{
+					long downTime = global::Android.OS.SystemClock.UptimeMillis();
+					DispatchTouchEvent(platformLayout, downTime, downTime, MotionEventActions.Down, x, y);
+					DispatchTouchEvent(platformLayout, downTime, downTime + 50, MotionEventActions.Up, x, y);
+				}
+			});
+		}
+
+		[Fact]
+		public async Task LayoutWithoutGesturesStillPassesTapsToParent()
+		{
+			EnsureHandlerCreated(builder =>
+			{
+				builder.ConfigureMauiHandlers(handlers => handlers.AddHandler<Grid, LayoutHandler>());
+			});
+
+			var child = new Grid();
+			var layout = new Grid { WidthRequest = 100, HeightRequest = 100, Children = { child } };
+			var taps = 0;
+			layout.GestureRecognizers.Add(new TapGestureRecognizer { Command = new Command(() => taps++) });
+
+			await CreateHandlerAndAddToWindow<LayoutHandler>(layout, async handler =>
+			{
+				var (platformLayout, x, y) = await GetDispatchTarget(layout);
+				long downTime = global::Android.OS.SystemClock.UptimeMillis();
+				DispatchTouchEvent(platformLayout, downTime, downTime, MotionEventActions.Down, x, y);
+				DispatchTouchEvent(platformLayout, downTime, downTime + 50, MotionEventActions.Up, x, y);
+
+				Assert.Equal(1, taps);
+			});
+		}
+
 		[Fact(DisplayName = "Quick Tap Does Not Raise LongPressed When It Is The Only Gesture")]
 		public async Task QuickTapDoesNotRaiseLongPressedWhenItIsTheOnlyGesture()
 		{

@@ -27,6 +27,8 @@ namespace Microsoft.Maui.Platform
 		readonly Context _context;
 		bool _didSafeAreaEdgeConfigurationChange = true;
 		bool _isInsetListenerSet;
+		bool _childTouchBlocked;
+		WeakReference<IOnTouchListener>? _touchListener;
 
 		public bool InputTransparent { get; set; }
 
@@ -247,21 +249,44 @@ namespace Microsoft.Maui.Platform
 
 		#endregion
 
+		public override void SetOnTouchListener(IOnTouchListener? listener)
+		{
+			_touchListener = listener is null ? null : new(listener);
+			base.SetOnTouchListener(listener);
+		}
+
 		public override bool OnTouchEvent(MotionEvent? e)
 		{
-			if (InputTransparent)
+			if (InputTransparent && !_childTouchBlocked)
 			{
 				return false;
 			}
 
-			return base.OnTouchEvent(e);
+			var handled = !InputTransparent && base.OnTouchEvent(e);
+			if (!handled && e is not null && e.ActionMasked != MotionEventActions.Cancel)
+			{
+				var parent = Parent;
+				while (parent is WrapperView wrapper)
+				{
+					parent = wrapper.Parent;
+				}
+
+				if (parent is LayoutViewGroup layout)
+				{
+					// Stop Android from trying siblings, but let the parent handle the unclaimed touch.
+					layout._childTouchBlocked = true;
+					return true;
+				}
+			}
+
+			return handled;
 		}
 
 		public override bool DispatchTouchEvent(MotionEvent? e)
 		{
 			if (e is null || ChildTouch is null)
 			{
-				return base.DispatchTouchEvent(e);
+				return DispatchTouchEventCore(e);
 			}
 
 			if (e.ActionMasked != MotionEventActions.Up)
@@ -288,12 +313,30 @@ namespace Microsoft.Maui.Platform
 		bool DispatchChildTouch(MotionEvent e)
 		{
 			TouchReceived = false;
-			var handled = base.DispatchTouchEvent(e);
+			var handled = DispatchTouchEventCore(e);
 			if (!TouchReceived)
 			{
 				ChildTouch?.Invoke(e);
 			}
 			return handled;
+		}
+
+		bool DispatchTouchEventCore(MotionEvent? e)
+		{
+			_childTouchBlocked = false;
+			var handled = base.DispatchTouchEvent(e);
+			if (!_childTouchBlocked || e is null)
+			{
+				return handled;
+			}
+
+			// A child stopped sibling hit testing, so Android skipped this layout's touch listener.
+			if (Enabled && _touchListener?.TryGetTarget(out var listener) == true && listener.OnTouch(this, e))
+			{
+				return true;
+			}
+
+			return OnTouchEvent(e);
 		}
 
 		IVisualTreeElement? IVisualTreeElementProvidable.GetElement()
