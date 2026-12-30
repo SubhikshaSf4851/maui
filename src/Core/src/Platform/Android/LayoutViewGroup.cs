@@ -29,6 +29,7 @@ namespace Microsoft.Maui.Platform
 		bool _isInsetListenerSet;
 		bool _childTouchBlocked;
 		bool _dispatchingTouchCancel;
+		bool _touchForwardedToParent;
 		WeakReference<IOnTouchListener>? _touchListener;
 
 		public bool InputTransparent { get; set; }
@@ -258,7 +259,9 @@ namespace Microsoft.Maui.Platform
 
 		public override bool OnTouchEvent(MotionEvent? e)
 		{
-			if (InputTransparent && !_childTouchBlocked)
+			// A forwarded sequence still owes its parent cancellation after becoming input-transparent.
+			var forwardedCancellation = _touchForwardedToParent && e?.ActionMasked == MotionEventActions.Cancel;
+			if (InputTransparent && !_childTouchBlocked && !forwardedCancellation)
 			{
 				return false;
 			}
@@ -278,6 +281,8 @@ namespace Microsoft.Maui.Platform
 				{
 					// Stop Android from trying siblings, but let the parent handle the unclaimed touch.
 					layout._childTouchBlocked = true;
+					if (e.ActionMasked == MotionEventActions.Down)
+						_touchForwardedToParent = true;
 					return true;
 				}
 			}
@@ -326,6 +331,9 @@ namespace Microsoft.Maui.Platform
 
 		bool DispatchTouchEventCore(MotionEvent? e)
 		{
+			if (e?.ActionMasked == MotionEventActions.Down)
+				_touchForwardedToParent = false;
+
 			_childTouchBlocked = false;
 			var wasDispatchingCancel = _dispatchingTouchCancel;
 			_dispatchingTouchCancel = e?.ActionMasked == MotionEventActions.Cancel;
@@ -337,6 +345,8 @@ namespace Microsoft.Maui.Platform
 			finally
 			{
 				_dispatchingTouchCancel = wasDispatchingCancel;
+				if (e?.ActionMasked is MotionEventActions.Up or MotionEventActions.Cancel)
+					_touchForwardedToParent = false;
 			}
 
 			if (!_childTouchBlocked || e is null)

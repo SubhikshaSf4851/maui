@@ -463,10 +463,12 @@ namespace Microsoft.Maui.DeviceTests
 		}
 
 		[Theory]
-		[InlineData(false, false)]
-		[InlineData(false, true)]
-		[InlineData(true, false)]
-		public async Task ParentTouchListenerReceivesCancellationThroughEmptyLayout(bool inputTransparent, bool nested)
+		[InlineData(false, false, false)]
+		[InlineData(false, true, false)]
+		[InlineData(true, false, false)]
+		[InlineData(false, false, true)]
+		[InlineData(false, true, true)]
+		public async Task ParentTouchListenerReceivesCancellationThroughEmptyLayout(bool inputTransparent, bool nested, bool makeTransparentBeforeCancel)
 		{
 			EnsureHandlerCreated(builder =>
 			{
@@ -496,9 +498,15 @@ namespace Microsoft.Maui.DeviceTests
 				{
 					long downTime = global::Android.OS.SystemClock.UptimeMillis();
 					DispatchTouchEvent(platformLayout, downTime, downTime, MotionEventActions.Down, x, y);
+					Assert.Equal(new[] { MotionEventActions.Down }, received);
+
+					if (makeTransparentBeforeCancel)
+						child.InputTransparent = true;
+
 					DispatchTouchEvent(platformLayout, downTime, downTime + 50, MotionEventActions.Cancel, x, y);
 					Assert.Equal(new[] { MotionEventActions.Down, MotionEventActions.Cancel }, received);
 
+					child.InputTransparent = inputTransparent;
 					received.Clear();
 					downTime += 100;
 					DispatchTouchEvent(platformLayout, downTime, downTime, MotionEventActions.Down, x, y);
