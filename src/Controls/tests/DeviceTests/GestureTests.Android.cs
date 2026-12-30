@@ -462,6 +462,56 @@ namespace Microsoft.Maui.DeviceTests
 			});
 		}
 
+		[Theory]
+		[InlineData(false, false)]
+		[InlineData(false, true)]
+		[InlineData(true, false)]
+		public async Task ParentTouchListenerReceivesCancellationThroughEmptyLayout(bool inputTransparent, bool nested)
+		{
+			EnsureHandlerCreated(builder =>
+			{
+				builder.ConfigureMauiHandlers(handlers => handlers.AddHandler<Grid, LayoutHandler>());
+			});
+
+			var child = new Grid { InputTransparent = inputTransparent };
+			if (nested)
+				child.Add(new Grid());
+			var layout = new Grid { WidthRequest = 100, HeightRequest = 100, Children = { child } };
+
+			await CreateHandlerAndAddToWindow<LayoutHandler>(layout, async handler =>
+			{
+				var (platformLayout, x, y) = await GetDispatchTarget(layout);
+				if (nested)
+					await child[0].ToPlatform().WaitForLayoutOrNonZeroSize();
+				var received = new List<MotionEventActions>();
+				void OnParentTouch(object sender, global::Android.Views.View.TouchEventArgs args)
+				{
+					if (args.Event is { } motionEvent)
+						received.Add(motionEvent.ActionMasked);
+					args.Handled = true;
+				}
+
+				platformLayout.Touch += OnParentTouch;
+				try
+				{
+					long downTime = global::Android.OS.SystemClock.UptimeMillis();
+					DispatchTouchEvent(platformLayout, downTime, downTime, MotionEventActions.Down, x, y);
+					DispatchTouchEvent(platformLayout, downTime, downTime + 50, MotionEventActions.Cancel, x, y);
+					Assert.Equal(new[] { MotionEventActions.Down, MotionEventActions.Cancel }, received);
+
+					received.Clear();
+					downTime += 100;
+					DispatchTouchEvent(platformLayout, downTime, downTime, MotionEventActions.Down, x, y);
+					DispatchTouchEvent(platformLayout, downTime, downTime + 50, MotionEventActions.Up, x, y);
+					Assert.Equal(new[] { MotionEventActions.Down, MotionEventActions.Up }, received);
+				}
+				finally
+				{
+					platformLayout.Touch -= OnParentTouch;
+				}
+			});
+		}
+
 		[Fact(DisplayName = "Quick Tap Does Not Raise LongPressed When It Is The Only Gesture")]
 		public async Task QuickTapDoesNotRaiseLongPressedWhenItIsTheOnlyGesture()
 		{

@@ -28,6 +28,7 @@ namespace Microsoft.Maui.Platform
 		bool _didSafeAreaEdgeConfigurationChange = true;
 		bool _isInsetListenerSet;
 		bool _childTouchBlocked;
+		bool _dispatchingTouchCancel;
 		WeakReference<IOnTouchListener>? _touchListener;
 
 		public bool InputTransparent { get; set; }
@@ -263,7 +264,7 @@ namespace Microsoft.Maui.Platform
 			}
 
 			var handled = !InputTransparent && base.OnTouchEvent(e);
-			if (!handled && e is not null && e.ActionMasked != MotionEventActions.Cancel)
+			if (!handled && e is not null)
 			{
 				var parent = Parent;
 				while (parent is WrapperView wrapper)
@@ -271,7 +272,9 @@ namespace Microsoft.Maui.Platform
 					parent = wrapper.Parent;
 				}
 
-				if (parent is LayoutViewGroup layout)
+				// Only relay a real cancellation, not one Android synthesized while intercepting another event.
+				if (parent is LayoutViewGroup layout &&
+					(e.ActionMasked != MotionEventActions.Cancel || layout._dispatchingTouchCancel))
 				{
 					// Stop Android from trying siblings, but let the parent handle the unclaimed touch.
 					layout._childTouchBlocked = true;
@@ -324,7 +327,18 @@ namespace Microsoft.Maui.Platform
 		bool DispatchTouchEventCore(MotionEvent? e)
 		{
 			_childTouchBlocked = false;
-			var handled = base.DispatchTouchEvent(e);
+			var wasDispatchingCancel = _dispatchingTouchCancel;
+			_dispatchingTouchCancel = e?.ActionMasked == MotionEventActions.Cancel;
+			bool handled;
+			try
+			{
+				handled = base.DispatchTouchEvent(e);
+			}
+			finally
+			{
+				_dispatchingTouchCancel = wasDispatchingCancel;
+			}
+
 			if (!_childTouchBlocked || e is null)
 			{
 				return handled;
