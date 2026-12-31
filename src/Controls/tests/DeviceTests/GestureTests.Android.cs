@@ -463,12 +463,14 @@ namespace Microsoft.Maui.DeviceTests
 		}
 
 		[Theory]
-		[InlineData(false, false, false)]
-		[InlineData(false, true, false)]
-		[InlineData(true, false, false)]
-		[InlineData(false, false, true)]
-		[InlineData(false, true, true)]
-		public async Task ParentTouchListenerReceivesCancellationThroughEmptyLayout(bool inputTransparent, bool nested, bool makeTransparentBeforeCancel)
+		[InlineData(false, false, false, MotionEventActions.Cancel)]
+		[InlineData(false, true, false, MotionEventActions.Cancel)]
+		[InlineData(true, false, false, MotionEventActions.Cancel)]
+		[InlineData(false, false, true, MotionEventActions.Cancel)]
+		[InlineData(false, true, true, MotionEventActions.Cancel)]
+		[InlineData(false, false, true, MotionEventActions.Up)]
+		[InlineData(false, true, true, MotionEventActions.Up)]
+		public async Task ParentTouchListenerReceivesTerminalEventThroughEmptyLayout(bool inputTransparent, bool nested, bool makeTransparentBeforeEnd, MotionEventActions terminalAction)
 		{
 			EnsureHandlerCreated(builder =>
 			{
@@ -500,11 +502,11 @@ namespace Microsoft.Maui.DeviceTests
 					DispatchTouchEvent(platformLayout, downTime, downTime, MotionEventActions.Down, x, y);
 					Assert.Equal(new[] { MotionEventActions.Down }, received);
 
-					if (makeTransparentBeforeCancel)
+					if (makeTransparentBeforeEnd)
 						child.InputTransparent = true;
 
-					DispatchTouchEvent(platformLayout, downTime, downTime + 50, MotionEventActions.Cancel, x, y);
-					Assert.Equal(new[] { MotionEventActions.Down, MotionEventActions.Cancel }, received);
+					DispatchTouchEvent(platformLayout, downTime, downTime + 50, terminalAction, x, y);
+					Assert.Equal(new[] { MotionEventActions.Down, terminalAction }, received);
 
 					child.InputTransparent = inputTransparent;
 					received.Clear();

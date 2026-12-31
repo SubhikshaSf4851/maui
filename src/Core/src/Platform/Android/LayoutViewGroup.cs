@@ -259,9 +259,10 @@ namespace Microsoft.Maui.Platform
 
 		public override bool OnTouchEvent(MotionEvent? e)
 		{
-			// A forwarded sequence still owes its parent cancellation after becoming input-transparent.
-			var forwardedCancellation = _touchForwardedToParent && e?.ActionMasked == MotionEventActions.Cancel;
-			if (InputTransparent && !_childTouchBlocked && !forwardedCancellation)
+			// A forwarded sequence still owes its parent a terminal event after becoming input-transparent.
+			var forwardedTerminalEvent = _touchForwardedToParent &&
+				(e?.ActionMasked is MotionEventActions.Up or MotionEventActions.Cancel);
+			if (InputTransparent && !_childTouchBlocked && !forwardedTerminalEvent)
 			{
 				return false;
 			}
